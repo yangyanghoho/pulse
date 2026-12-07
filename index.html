@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>脉动 · Pulse</title>
+<meta name="description" content="脉动 Pulse — 一款节奏点击游戏。所有音乐由 Web Audio 实时合成，跟着节拍点击，穿越三个章节。">
+<meta name="theme-color" content="#0a0a12">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="脉动">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<script>
+  /* 主题预置：必须在样式表前，避免浅色首帧白闪 */
+  (function () {
+    try {
+      var s = JSON.parse(localStorage.getItem('pulse.settings.v1') || '{}');
+      if (s.theme === 'light' || s.theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', s.theme);
+      } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    } catch (e) {}
+  })();
+</script>
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body data-view="loading">
+
+<!-- ============ 图标精灵 ============ -->
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 4.6 19.4 12 7.5 19.4z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.4" y="4.8" width="3.6" height="14.4" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.8" width="3.6" height="14.4" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.6 12.6 5 5L19.6 6.6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.4M12 19.2v2.4M2.4 12h2.4M19.2 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.2 14.6A8.6 8.6 0 1 1 9.6 3.8a6.9 6.9 0 0 0 10.6 10.8z"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.4h3.4L12 5.2v13.6L7.4 14.6H4z"/><path d="M15.6 9a4.2 4.2 0 0 1 0 6M18.4 6.4a8 8 0 0 1 0 11.2"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.4h3.4L12 5.2v13.6L7.4 14.6H4z"/><path d="m16 9.6 5 4.8M21 9.6l-5 4.8"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7.2h6.4M14.2 7.2H20M4 12h3.6M11.4 12H20M4 16.8h9.4M17.2 16.8H20"/><circle cx="12.3" cy="7.2" r="2.2"/><circle cx="9.5" cy="12" r="2.2"/><circle cx="15.3" cy="16.8" r="2.2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.7l-5.8 3.1 1.1-6.5L2.6 9.7l6.5-.9z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.4" y="10.4" width="15.2" height="10.4" rx="2.2"/><path d="M8 10.4V7a4 4 0 0 1 8 0v3.4"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 3.4h8v4.8a4 4 0 0 1-8 0z"/><path d="M8 5.2H5a3.2 3.2 0 0 0 3.2 4.2M16 5.2h3a3.2 3.2 0 0 1-3.2 4.2"/><path d="M12 12.4v4.4M8.4 20.6h7.2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.2 12a8.2 8.2 0 1 1-2.6-6M20.2 3.8v4.8h-4.8"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.4 10.4 12 3.4l8.6 7"/><path d="M5.6 9.4v11.2h12.8V9.4"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h2.5l2-6 2.5 12 2.5-9 2.5 6 2-3h6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7.2h6.4M14.2 7.2H20M4 12h3.6M11.4 12H20M4 16.8h9.4M17.2 16.8H20"/><circle cx="12.3" cy="7.2" r="2.2"/><circle cx="9.5" cy="12" r="2.2"/><circle cx="15.3" cy="16.8" r="2.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.6"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M12 4.2a7.8 7.8 0 0 1 0 15.6M12 7.4a4.6 4.6 0 0 1 0 9.2" opacity=".5"/><path d="M6 6a9 9 0 0 0 0 12M18 6a9 9 0 0 1 0 12" opacity=".3"/></symbol>
+  </defs>
+</svg>
+
+<!-- ============ 背景 ============ -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-layer bg-layer--1"></div>
+  <div class="bg-layer bg-layer--2"></div>
+  <div class="bg-layer bg-layer--3"></div>
+  <div class="bg-grain"></div>
+</div>
+
+<!-- ============ 顶栏 ============ -->
+<header class="topbar" id="topbar">
+  <button class="tb-brand" id="tb-brand" type="button" aria-label="返回首页">
+    <span class="tb-logo"><svg><use href="#i-pulse"/></svg></span>
+    <span class="tb-name">脉动</span>
+  </button>
+  <div class="tb-right">
+    <button class="iconbtn" id="btn-theme" type="button" aria-label="切换明暗"><svg><use href="#i-sun"/></svg></button>
+    <button class="iconbtn" id="btn-sound" type="button" aria-label="静音"><svg><use href="#i-volume"/></svg></button>
+    <button class="iconbtn" id="btn-settings" type="button" aria-label="设置"><svg><use href="#i-gear"/></svg></button>
+  </div>
+</header>
+
+<!-- ============ 首页 ============ -->
+<section class="view view-home" id="view-home">
+  <div class="home-wrap">
+    <div class="home-hero">
+      <div class="hero-ring" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <div class="hero-eq">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <svg><use href="#i-pulse"/></svg>
+      </div>
+      <h1 class="hero-title">
+        <span class="ht-cn">脉动</span>
+        <span class="ht-en">PULSE</span>
+      </h1>
+      <p class="hero-sub">跟着节拍点击。所有声音都是实时合成的。<br>没有一首是录好的。</p>
+
+      <button class="btn btn-primary btn-xl" id="btn-start" type="button">
+        <svg><use href="#i-play"/></svg><span>开始</span>
+      </button>
+      <p class="hero-hint" id="hero-hint">点击后才会启用声音</p>
+    </div>
+
+    <div class="home-stats" id="home-stats"></div>
+  </div>
+</section>
+
+<!-- ============ 选关 ============ -->
+<section class="view view-select" id="view-select">
+  <div class="select-head">
+    <div>
+      <p class="eyebrow">章 节</p>
+      <h2 class="select-title">选择曲目</h2>
+    </div>
+    <div class="select-progress" id="select-progress"></div>
+  </div>
+
+  <div class="select-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+  <div class="chapter-tabs" id="chapter-tabs"></div>
+
+  <div class="level-grid" id="level-grid"></div>
+</section>
+
+<!-- ============ 游戏 ============ -->
+<section class="view view-play" id="view-play">
+  <!-- 顶部信息 -->
+  <div class="play-hud">
+    <button class="iconbtn play-exit" id="btn-quit" type="button" aria-label="退出"><svg><use href="#i-close"/></svg></button>
+    <div class="hud-center">
+      <div class="hud-combo" id="hud-combo"><b>0</b><small>连击</small></div>
+      <div class="hud-score" id="hud-score">0</div>
+    </div>
+    <div class="hud-progress">
+      <span id="hud-acc">100%</span>
+      <div class="prog-rail"><i id="prog-fill"></i></div>
+      <div class="hp-rail" aria-label="稳定度"><i id="hp-fill"></i></div>
+    </div>
+  </div>
+
+  <!-- 倒计时 -->
+  <div class="countdown" id="countdown" hidden>
+    <span class="cd-num" id="cd-num">3</span>
+    <span class="cd-hint" id="cd-hint">准备</span>
+  </div>
+
+  <!-- 游戏区 -->
+  <div class="play-stage" id="play-stage">
+    <canvas id="track-canvas"></canvas>
+    <!-- 判定区（左右两块触控热区） -->
+    <div class="lane-zones" id="lane-zones">
+      <button class="lane-zone lane-zone--left" id="zone-0" type="button" aria-label="左侧轨道"></button>
+      <button class="lane-zone lane-zone--right" id="zone-1" type="button" aria-label="右侧轨道"></button>
+    </div>
+    <!-- 判定线 -->
+    <div class="judge-line" id="judge-line" aria-hidden="true">
+      <span class="jl-glow"></span>
+    </div>
+    <!-- 判定文字 -->
+    <div class="judge-text" id="judge-text" aria-hidden="true"></div>
+  </div>
+
+  <!-- 底部：暂停 + 提示 -->
+  <div class="play-foot">
+    <button class="iconbtn" id="btn-pause" type="button" aria-label="暂停"><svg><use href="#i-pause"/></svg></button>
+    <p class="play-tip" id="play-tip">左右交替点击</p>
+    <div class="lane-keys">
+      <span class="key-hint" data-lane="0">F</span>
+      <span class="key-hint" data-lane="1">J</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 暂停 ============ -->
+<section class="view view-modal" id="view-pause">
+  <div class="panel panel-narrow">
+    <p class="eyebrow">已暂停</p>
+    <h2 class="panel-title" id="pause-title">已暂停</h2>
+    <p class="panel-desc" id="pause-desc">恢复时会从当前位置继续。iOS 需要你点击一次才能重新启用声音。</p>
+    <div class="panel-actions panel-actions--col">
+      <button class="btn btn-primary btn-lg" id="btn-resume" type="button">
+        <svg><use href="#i-play"/></svg>继续
+      </button>
+      <button class="btn btn-ghost" id="btn-restart" type="button">
+        <svg><use href="#i-refresh"/></svg>重新开始
+      </button>
+      <button class="btn btn-ghost" id="btn-pause-exit" type="button">
+        <svg><use href="#i-left"/></svg>返回选关
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 结算 ============ -->
+<section class="view view-modal" id="view-result">
+  <div class="panel panel-wide">
+    <div class="result-head">
+      <div class="result-rank" id="result-rank" data-rank="S">S</div>
+      <div class="result-headline">
+        <p class="eyebrow" id="result-eyebrow">完成</p>
+        <h2 class="panel-title" id="result-title">初醒</h2>
+        <p class="result-sub" id="result-sub">Perfect 0 · Good 0 · Ok 0 · Miss 0</p>
+        <p class="result-best" id="result-best" hidden>新纪录</p>
+      </div>
+    </div>
+
+    <div class="result-stats" id="result-stats"></div>
+
+    <div class="result-actions">
+      <button class="btn btn-ghost" id="btn-result-retry" type="button">
+        <svg><use href="#i-refresh"/></svg>再试一次
+      </button>
+      <button class="btn btn-ghost" id="btn-result-select" type="button">
+        <svg><use href="#i-left"/></svg>选关
+      </button>
+      <button class="btn btn-primary" id="btn-result-next" type="button">
+        下一关<svg><use href="#i-right"/></svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 设置 ============ -->
+<section class="view view-modal" id="view-settings">
+  <div class="panel panel-narrow">
+    <div class="panel-head">
+      <h2 class="panel-title">设置</h2>
+      <button class="iconbtn" data-close-settings type="button" aria-label="关闭"><svg><use href="#i-close"/></svg></button>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label"><b>音量</b><small>合成声音的主音量</small></div>
+      <input type="range" id="set-volume" min="0" max="100" value="80" class="slider" aria-label="音量">
+    </div>
+
+    <div class="set-row">
+      <div class="set-label"><b>延迟校准</b><small>声音比画面慢时调小，快时调大</small></div>
+      <div class="set-stepper">
+        <button class="iconbtn" data-offset="-10" type="button" aria-label="减少">−</button>
+        <span id="set-offset">0 ms</span>
+        <button class="iconbtn" data-offset="10" type="button" aria-label="增加">+</button>
+      </div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label"><b>震动反馈</b><small>支持的设备上点击会有轻微震动</small></div>
+      <button class="switch" id="set-haptics" type="button" role="switch" aria-checked="true"><i></i></button>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label"><b>测试声音</b><small>听到「咚」说明音频通路正常</small></div>
+      <button class="btn btn-ghost btn-sm" id="btn-audio-test" type="button">播放</button>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label"><b>安装到主屏幕</b><small>离线可玩，全屏无地址栏</small></div>
+      <button class="btn btn-ghost btn-sm" id="btn-install" type="button">安装</button>
+    </div>
+
+    <div class="set-row">
+      <div class="set-label"><b>外观</b><small>深色或浅色</small></div>
+      <div class="seg">
+        <button data-theme-opt="dark" type="button">深色</button>
+        <button data-theme-opt="light" type="button">浅色</button>
+      </div>
+    </div>
+
+    <div class="panel-actions panel-actions--split">
+      <button class="btn btn-ghost btn-sm" id="btn-reset" type="button">清除进度</button>
+      <button class="btn btn-primary" data-close-settings type="button">完成</button>
+    </div>
+
+    <p class="panel-foot" id="audio-status"></p>
+  </div>
+</section>
+
+<!-- ============ 安装提示 ============ -->
+<div class="ios-tip" id="install-tip" hidden>
+  <p><b>安装到主屏幕</b>：Safari 点「分享」→「添加到主屏幕」；Chrome 点右上角菜单 →「安装应用」。安装后可离线游玩。</p>
+  <button class="btn btn-ghost btn-sm" id="install-tip-close" type="button">知道了</button>
+</div>
+
+<!-- ============ iOS 提示 ============ -->
+<div class="ios-tip" id="ios-tip" hidden>
+  <p><b>iOS 提示</b>：如果听不到声音，请检查侧边静音键，或在控制中心把音量调高。首次进入需点击一次按钮启用音频。</p>
+  <button class="btn btn-ghost btn-sm" id="ios-tip-close" type="button">知道了</button>
+</div>
+
+<!-- ============ Toast ============ -->
+<div class="toast-root" id="toast-root" aria-live="polite"></div>
+
+<script src="src/charts.js"></script>
+<script src="src/game.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/ui.js" defer></script>
+</body>
+</html>
